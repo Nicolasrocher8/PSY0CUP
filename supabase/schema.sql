@@ -141,6 +141,16 @@ create policy "exercices lisibles"        on public.exercises   for select using
 create policy "resultats lisibles"        on public.results     for select using (true);
 create policy "mes envois"                on public.attempts    for select using (auth.uid() = user_id);
 
+-- ---------- Droits d'accès aux tables ----------
+-- Les projets récents ne donnent plus ces droits par défaut : sans eux, le site ne lit rien.
+-- Les règles RLS ci-dessus restent appliquées par-dessus.
+grant usage on schema public to anon, authenticated, service_role;
+grant select on public.profiles, public.competition, public.exercises, public.results to anon, authenticated;
+grant update (pseudo, avatar_url) on public.profiles to authenticated;
+grant select on public.attempts to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 -- ---------- Temps réel : le classement se met à jour tout seul ----------
 do $$ begin
   begin alter publication supabase_realtime add table public.results;  exception when duplicate_object then null; end;

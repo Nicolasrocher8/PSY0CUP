@@ -1,0 +1,14 @@
+# Réglages Supabase envoyés au projet avec `supabase config push`.
+# Seules les valeurs écrites ici sont modifiées ; le reste du projet garde ses réglages.
+project_id = "psy0-cup"
+
+[auth]
+site_url = "https://nicolasrocher8.github.io/PSY0CUP/"
+additional_redirect_urls = ["https://nicolasrocher8.github.io/PSY0CUP/"]
+
+[auth.email]
+# Pas d'e-mail de confirmation : on peut jouer dès l'inscription.
+enable_confirmations = false
+
+[functions.validate]
+verify_jwt = true
