@@ -28,7 +28,7 @@ Les joueurs ne peuvent rien écrire directement au classement : seules les fonct
 Crée ton compte sur le site, va dans **Mon compte** et clique **Devenir organisateur**. Le bouton n'apparaît que tant que personne ne l'est : fais-le **avant** de partager le lien. L'onglet **Orga** apparaît alors en haut, avec le nombre d'envois à valider.
 
 ## Réglages pendant la compète (dans Supabase → Table Editor)
-- **Dates** : table `competition` (ouverture mer. 2 déc. 18h, clôture dim. 13 déc. 12h).
+- **Dates** : table `competition` (ouverture mer. 2 déc. 14h, clôture dim. 13 déc. 12h).
 - **Exos et conseils** : table `exercises`. Ce sont les 14 tests que Pilotest liste pour le psy0 cadets Air France (relevé du 2 décembre 2026). Le score est le **pourcentage** de fin de test, pas la classe Stanine.
 - **Ajouter un autre organisateur** : table `admins`, ajoute l'id de son profil (table `profiles`).
 - **Retirer un score** : depuis le site (clique un score au classement → « Retirer ce score »), ou table `results`.

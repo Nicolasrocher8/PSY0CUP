@@ -7,7 +7,7 @@
 
   const S = {
     sb: null, session: null,
-    comp: { open: Date.parse("2026-12-02T18:00:00+01:00"), close: Date.parse("2026-12-13T12:00:00+01:00") },
+    comp: { open: Date.parse("2026-12-02T14:00:00+01:00"), close: Date.parse("2026-12-13T12:00:00+01:00") },
     exos: [], profiles: new Map(), results: [], loaded: false, recovering: false,
     isAdmin: false, adminExists: true, mySubs: [], allSubs: [],
   };

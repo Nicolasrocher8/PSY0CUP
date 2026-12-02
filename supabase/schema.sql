@@ -36,7 +36,7 @@ create table if not exists public.competition (
   close_at  timestamptz not null
 );
 insert into public.competition (id, open_at, close_at)
-values (1, '2026-12-02 18:00:00+01', '2026-12-13 12:00:00+01')
+values (1, '2026-12-02 14:00:00+01', '2026-12-13 12:00:00+01')
 on conflict (id) do update set open_at = excluded.open_at, close_at = excluded.close_at;
 
 -- ---------- Exercices ----------
