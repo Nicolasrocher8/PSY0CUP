@@ -36,8 +36,8 @@ create table if not exists public.competition (
   close_at  timestamptz not null
 );
 insert into public.competition (id, open_at, close_at)
-values (1, '2026-12-02 18:00:00+01', '2026-12-06 23:00:00+01')
-on conflict (id) do nothing;
+values (1, '2026-12-02 18:00:00+01', '2026-12-13 12:00:00+01')
+on conflict (id) do update set open_at = excluded.open_at, close_at = excluded.close_at;
 
 -- ---------- Exercices ----------
 -- Les 14 tests que Pilotest liste pour le psy0 cadets Air France (relevé du 2 décembre 2026).

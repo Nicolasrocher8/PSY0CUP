@@ -20,7 +20,7 @@ supabase/functions/validate/       l'arbitre IA (côté serveur)
 
 ### 1. Créer le projet Supabase
 1. Va sur https://supabase.com, crée un compte, puis **New project** (région : Paris / `eu-west-3`). Note le mot de passe de la base quelque part.
-2. Une fois le projet prêt : **SQL Editor → New query**, colle tout le contenu de `supabase/schema.sql`, clique **Run**. Ça crée les tables, les règles de sécurité, les 8 exos, les dates (mer. 2 déc. 18h → dim. 6 déc. 23h) et le bucket `proofs`.
+2. Une fois le projet prêt : **SQL Editor → New query**, colle tout le contenu de `supabase/schema.sql`, clique **Run**. Ça crée les tables, les règles de sécurité, les 14 exos, les dates (mer. 2 déc. 18h → dim. 13 déc. 12h) et le bucket `proofs`.
 3. **Authentication → Sign In / Providers → Email** :
    - Pour que tes potes jouent tout de suite, désactive **Confirm email**. Si tu le laisses activé, chacun devra cliquer un lien reçu par e-mail avant de se connecter, et le service d'e-mail gratuit de Supabase est limité à quelques envois par heure.
 4. **Authentication → URL Configuration** : mets dans **Site URL** l'adresse GitHub Pages (étape 4), par ex. `https://ton-pseudo.github.io/psy0-cup/`. Ajoute-la aussi dans **Redirect URLs**. Ça sert pour les liens « mot de passe oublié ».
