@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Psy0 Cup</title>
+  <meta name="description" content="Mini-compétition Psy0 entre candidats Cadets Air France : meilleur score Pilotest par exo, validé par l'IA.">
+  <meta name="theme-color" content="#04050d">
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;800&family=Manrope:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="grid-floor" aria-hidden="true"></div>
+
+  <div class="wrap">
+    <header class="topbar glass">
+      <a class="brand" href="#compete" aria-label="Psy0 Cup, accueil">
+        <img class="logo" src="assets/logo.svg" width="40" height="40" alt="">
+        <span class="wm"><b>PSY<em>0</em> CUP</b><small>cadets air france</small></span>
+      </a>
+      <nav class="nav" aria-label="Navigation">
+        <a href="#compete" data-nav="compete">Compète</a>
+        <a href="#compte" data-nav="compte" id="navAccount">Connexion</a>
+        <span class="pill soon" id="statusPill"><span class="dot"></span><span id="statusTxt">bientôt</span></span>
+      </nav>
+    </header>
+
+    <div id="setupSlot"></div>
+
+    <!-- ================= COMPÈTE ================= -->
+    <main class="view" id="view-compete">
+      <section class="hero glass" aria-labelledby="heroTitle">
+        <div>
+          <div class="eyebrow">Sélections Cadets Air France · entraînement Pilotest</div>
+          <h1 id="heroTitle">Le weekend <span class="neon">Psy0</span></h1>
+          <p class="lede">Fais chaque exo Psy0 sur Pilotest, envoie ta capture d'écran, l'arbitre IA vérifie ton score. Seul ton meilleur résultat compte. Celui qui a le plus de points à la clôture gagne.</p>
+          <div class="window" id="windowInfo"></div>
+        </div>
+        <div class="clock">
+          <div class="clock-label"><span id="clockLabel">Ouverture dans</span><span id="clockDate"></span></div>
+          <div class="digits">
+            <div class="digit"><b id="dD">00</b><small>jours</small></div>
+            <div class="digit"><b id="dH">00</b><small>heures</small></div>
+            <div class="digit"><b id="dM">00</b><small>min</small></div>
+            <div class="digit"><b id="dS">00</b><small>sec</small></div>
+          </div>
+          <div class="leader-line"><span class="crown" id="crownLbl">En tête</span><span class="who" id="leaderName">Personne encore</span><span class="pts" id="leaderPts"></span></div>
+        </div>
+      </section>
+
+      <div id="ctaSlot"></div>
+
+      <section aria-labelledby="boardTitle">
+        <div class="sect-head">
+          <div>
+            <h2 id="boardTitle">Classement</h2>
+            <p class="hint">Sur chaque exo, le meilleur score du groupe vaut 100 points. Les autres marquent au prorata (ton score ÷ meilleur score × 100). Le total fait le classement. Clique sur un score pour voir la preuve.</p>
+          </div>
+        </div>
+        <div class="board glass"><div class="table-scroll" id="boardWrap"><div class="empty"><b>Chargement du classement…</b></div></div></div>
+      </section>
+
+      <section aria-labelledby="exoTitle">
+        <div class="sect-head">
+          <div>
+            <h2 id="exoTitle">Les exos</h2>
+            <p class="hint">Une capture par envoi, sur l'écran de résultat de Pilotest, avec le score bien lisible. Une même capture ne peut pas servir à deux joueurs.</p>
+          </div>
+        </div>
+        <div class="exos" id="exoGrid"></div>
+      </section>
+    </main>
+
+    <!-- ================= CONNEXION / INSCRIPTION ================= -->
+    <main class="view" id="view-auth" hidden>
+      <section class="auth glass" aria-labelledby="authTitle">
+        <div>
+          <div class="eyebrow" id="authEyebrow">Ton compte</div>
+          <h2 id="authTitle">Connexion</h2>
+        </div>
+        <div class="tabs" role="tablist">
+          <a href="#connexion" id="tabLogin" role="tab">Connexion</a>
+          <a href="#inscription" id="tabSignup" role="tab">Inscription</a>
+        </div>
+        <div id="authMsg" hidden></div>
+
+        <form id="loginForm" novalidate>
+          <div class="field"><label for="loginEmail">E-mail</label><input type="email" id="loginEmail" autocomplete="email" required></div>
+          <div class="field"><label for="loginPass">Mot de passe</label><input type="password" id="loginPass" autocomplete="current-password" required></div>
+          <button class="btn hot block" type="submit">Se connecter</button>
+          <p class="alt"><a href="#mot-de-passe-oublie">Mot de passe oublié ?</a></p>
+        </form>
+
+        <form id="signupForm" novalidate hidden>
+          <div class="field"><label for="signupPseudo">Indicatif (pseudo)</label><input type="text" id="signupPseudo" maxlength="24" autocomplete="nickname" placeholder="ex. Maverick" required></div>
+          <div class="field"><label for="signupEmail">E-mail</label><input type="email" id="signupEmail" autocomplete="email" required></div>
+          <div class="field"><label for="signupPass">Mot de passe (8 caractères min.)</label><input type="password" id="signupPass" autocomplete="new-password" minlength="8" required></div>
+          <button class="btn hot block" type="submit">Créer mon compte</button>
+          <p class="alt">Déjà inscrit ? <a href="#connexion">Connecte-toi</a></p>
+        </form>
+
+        <form id="forgotForm" novalidate hidden>
+          <p class="hint" style="margin:0">Entre ton e-mail, on t'envoie un lien pour choisir un nouveau mot de passe.</p>
+          <div class="field"><label for="forgotEmail">E-mail</label><input type="email" id="forgotEmail" autocomplete="email" required></div>
+          <button class="btn hot block" type="submit">Envoyer le lien</button>
+          <p class="alt"><a href="#connexion">Retour à la connexion</a></p>
+        </form>
+
+        <form id="resetForm" novalidate hidden>
+          <div class="field"><label for="resetPass">Nouveau mot de passe (8 caractères min.)</label><input type="password" id="resetPass" autocomplete="new-password" minlength="8" required></div>
+          <button class="btn hot block" type="submit">Enregistrer le mot de passe</button>
+        </form>
+      </section>
+    </main>
+
+    <!-- ================= MON COMPTE ================= -->
+    <main class="view" id="view-account" hidden>
+      <div class="sect-head">
+        <div>
+          <div class="eyebrow">Mon compte</div>
+          <h2>Ton carnet de vol</h2>
+        </div>
+        <button class="btn ghost small" type="button" id="logoutBtn">Se déconnecter</button>
+      </div>
+      <div class="account">
+        <div style="display:flex;flex-direction:column;gap:20px">
+          <section class="panel glass" aria-label="Profil">
+            <div class="id-card">
+              <button class="avatar-btn" type="button" id="accAvatar" aria-label="Changer ma photo de profil"></button>
+              <div class="who">
+                <b id="accPseudo">…</b><span id="accEmail"></span>
+                <div class="avatar-actions">
+                  <button class="btn small" type="button" id="avatarChange">Changer la photo</button>
+                  <button class="btn ghost small" type="button" id="avatarRemove" hidden>Retirer</button>
+                </div>
+              </div>
+              <input type="file" id="avatarFile" accept="image/*" hidden>
+            </div>
+            <div class="stats">
+              <div class="stat"><b id="accRank">—</b><small>rang</small></div>
+              <div class="stat"><b id="accPoints">0</b><small>points</small></div>
+              <div class="stat"><b id="accDone">0</b><small>exos</small></div>
+            </div>
+          </section>
+          <section class="panel glass" aria-labelledby="pseudoTitle">
+            <h3 id="pseudoTitle">Changer d'indicatif</h3>
+            <form class="inline-form" id="pseudoForm">
+              <div class="field"><label for="pseudoInput">Indicatif</label><input type="text" id="pseudoInput" maxlength="24"></div>
+              <button class="btn" type="submit">Enregistrer</button>
+            </form>
+          </section>
+          <section class="panel glass" aria-labelledby="passTitle">
+            <h3 id="passTitle">Changer de mot de passe</h3>
+            <form class="inline-form" id="passForm">
+              <div class="field"><label for="newPass">Nouveau mot de passe</label><input type="password" id="newPass" autocomplete="new-password" minlength="8"></div>
+              <button class="btn" type="submit">Changer</button>
+            </form>
+          </section>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+          <section class="panel glass" aria-labelledby="recTitle">
+            <h3 id="recTitle">Mes records validés</h3>
+            <div class="list" id="accRecords"></div>
+          </section>
+          <section class="panel glass" aria-labelledby="histTitle">
+            <h3 id="histTitle">Historique de mes envois</h3>
+            <div class="list" id="accHistory"></div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer>Les captures sont lues par Claude (Anthropic) puis stockées pour que tout le groupe puisse vérifier. Bonne chance pour les sélections ✈</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+  <script src="config.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>
