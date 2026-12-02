@@ -1,5 +1,5 @@
 -- =====================================================================
--- Psy0 Cup : schéma Supabase
+-- Psy0 Cup : schéma Supabase (validation des scores par l'organisateur)
 -- À coller tel quel dans Supabase > SQL Editor > New query > Run.
 -- =====================================================================
 
@@ -103,43 +103,127 @@ create table if not exists public.results (
   primary key (user_id, exercise_id)
 );
 
--- ---------- Historique de tous les envois (acceptés ou refusés) ----------
-create table if not exists public.attempts (
+-- ---------- Envois des joueurs (en attente de validation par l'organisateur) ----------
+drop table if exists public.attempts;  -- ancienne table de l'arbitre IA, plus utilisée
+
+create table if not exists public.submissions (
   id           bigserial primary key,
-  user_id      uuid not null references public.profiles(id) on delete cascade,
+  user_id      uuid not null references public.profiles(id) on delete cascade default auth.uid(),
   exercise_id  text not null references public.exercises(id) on delete cascade,
-  declared     numeric not null,
-  read_score   numeric,
-  accepted     boolean not null,
-  reason       text,
+  score        numeric not null check (score >= 0 and score <= 100),
+  proof_path   text not null,
   image_hash   text not null,
-  created_at   timestamptz not null default now()
+  status       text not null default 'pending' check (status in ('pending','approved','rejected')),
+  reason       text,
+  created_at   timestamptz not null default now(),
+  reviewed_at  timestamptz
 );
-create index if not exists attempts_hash_idx on public.attempts (image_hash);
-create index if not exists attempts_user_idx on public.attempts (user_id, created_at desc);
+create index if not exists submissions_status_idx on public.submissions (status, created_at);
+create index if not exists submissions_user_idx   on public.submissions (user_id, created_at desc);
+create index if not exists submissions_hash_idx   on public.submissions (image_hash);
+
+-- ---------- Organisateurs ----------
+create table if not exists public.admins (
+  user_id uuid primary key references public.profiles(id) on delete cascade
+);
+
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins where user_id = auth.uid());
+$$;
+
+create or replace function public.admin_exists() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.admins);
+$$;
+
+-- Le premier compte qui appelle cette fonction devient organisateur ; ensuite elle ne fait plus rien.
+create or replace function public.claim_admin() returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return false; end if;
+  lock table public.admins in exclusive mode;
+  if exists (select 1 from public.admins) then return public.is_admin(); end if;
+  insert into public.admins (user_id) values (auth.uid());
+  return true;
+end $$;
+
+-- Valider ou refuser un envoi. Un envoi validé devient le record du joueur s'il bat l'ancien.
+create or replace function public.review_submission(p_id bigint, p_approve boolean, p_reason text default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  s   public.submissions;
+  ex  public.exercises;
+  cur numeric;
+  rec boolean := false;
+begin
+  if not public.is_admin() then raise exception 'Réservé à l''organisateur.'; end if;
+  select * into s from public.submissions where id = p_id for update;
+  if not found then raise exception 'Envoi introuvable.'; end if;
+  if s.status <> 'pending' then raise exception 'Envoi déjà traité.'; end if;
+
+  if p_approve then
+    select * into ex from public.exercises where id = s.exercise_id;
+    select score into cur from public.results where user_id = s.user_id and exercise_id = s.exercise_id;
+    rec := cur is null or (ex.higher_is_better and s.score > cur) or (not ex.higher_is_better and s.score < cur);
+    if rec then
+      insert into public.results (user_id, exercise_id, score, proof_path, image_hash, verdict, updated_at)
+      values (s.user_id, s.exercise_id, s.score, s.proof_path, s.image_hash,
+              coalesce(nullif(trim(p_reason), ''), 'Validé par l''organisateur'), now())
+      on conflict (user_id, exercise_id) do update set
+        score = excluded.score, proof_path = excluded.proof_path, image_hash = excluded.image_hash,
+        verdict = excluded.verdict, updated_at = excluded.updated_at;
+    end if;
+    update public.submissions set status = 'approved', reason = nullif(trim(p_reason), ''), reviewed_at = now() where id = p_id;
+    return case when rec then 'record' else 'approved' end;
+  else
+    update public.submissions set status = 'rejected', reason = nullif(trim(p_reason), ''), reviewed_at = now() where id = p_id;
+    return 'rejected';
+  end if;
+end $$;
+
+-- Retirer un score du classement (le joueur pourra renvoyer).
+create or replace function public.remove_result(p_user uuid, p_exercise text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Réservé à l''organisateur.'; end if;
+  delete from public.results where user_id = p_user and exercise_id = p_exercise;
+end $$;
 
 -- ---------- Sécurité (Row Level Security) ----------
--- Tout le monde lit le classement. Personne n'écrit les scores depuis le navigateur :
--- seule la fonction serveur "validate" (clé service_role) peut le faire.
+-- Tout le monde lit le classement. Un joueur ne peut que déposer un envoi « en attente » pendant
+-- la compétition ; seul l'organisateur, via review_submission, fait entrer un score au classement.
 alter table public.profiles    enable row level security;
 alter table public.competition enable row level security;
 alter table public.exercises   enable row level security;
 alter table public.results     enable row level security;
-alter table public.attempts    enable row level security;
+alter table public.submissions enable row level security;
+alter table public.admins      enable row level security;
 
-drop policy if exists "profiles lisibles"        on public.profiles;
+drop policy if exists "profiles lisibles"         on public.profiles;
 drop policy if exists "profil modifiable par soi" on public.profiles;
-drop policy if exists "competition lisible"      on public.competition;
-drop policy if exists "exercices lisibles"       on public.exercises;
-drop policy if exists "resultats lisibles"       on public.results;
-drop policy if exists "mes envois"               on public.attempts;
+drop policy if exists "competition lisible"       on public.competition;
+drop policy if exists "exercices lisibles"        on public.exercises;
+drop policy if exists "resultats lisibles"        on public.results;
+drop policy if exists "envois : lire"             on public.submissions;
+drop policy if exists "envois : deposer"          on public.submissions;
+drop policy if exists "envois : annuler"          on public.submissions;
 
 create policy "profiles lisibles"         on public.profiles    for select using (true);
 create policy "profil modifiable par soi" on public.profiles    for update using (auth.uid() = id) with check (auth.uid() = id);
 create policy "competition lisible"       on public.competition for select using (true);
 create policy "exercices lisibles"        on public.exercises   for select using (true);
 create policy "resultats lisibles"        on public.results     for select using (true);
-create policy "mes envois"                on public.attempts    for select using (auth.uid() = user_id);
+create policy "envois : lire" on public.submissions for select to authenticated
+  using (user_id = auth.uid() or public.is_admin());
+create policy "envois : deposer" on public.submissions for insert to authenticated
+  with check (
+    user_id = auth.uid() and status = 'pending' and reason is null and reviewed_at is null
+    and split_part(proof_path, '/', 1) = auth.uid()::text
+    and (public.is_admin() or exists (select 1 from public.competition c where now() between c.open_at and c.close_at))
+  );
+create policy "envois : annuler" on public.submissions for delete to authenticated
+  using (user_id = auth.uid() and status = 'pending');
 
 -- ---------- Droits d'accès aux tables ----------
 -- Les projets récents ne donnent plus ces droits par défaut : sans eux, le site ne lit rien.
@@ -147,21 +231,31 @@ create policy "mes envois"                on public.attempts    for select using
 grant usage on schema public to anon, authenticated, service_role;
 grant select on public.profiles, public.competition, public.exercises, public.results to anon, authenticated;
 grant update (pseudo, avatar_url) on public.profiles to authenticated;
-grant select on public.attempts to authenticated;
+grant select, delete on public.submissions to authenticated;
+grant insert (exercise_id, score, proof_path, image_hash) on public.submissions to authenticated;
+grant usage, select on sequence public.submissions_id_seq to authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to service_role;
+revoke all on function public.claim_admin(), public.review_submission(bigint, boolean, text), public.remove_result(uuid, text) from public, anon;
+grant execute on function public.is_admin(), public.admin_exists() to anon, authenticated;
+grant execute on function public.claim_admin(), public.review_submission(bigint, boolean, text), public.remove_result(uuid, text) to authenticated;
 
 -- ---------- Temps réel : le classement se met à jour tout seul ----------
 do $$ begin
-  begin alter publication supabase_realtime add table public.results;  exception when duplicate_object then null; end;
-  begin alter publication supabase_realtime add table public.profiles; exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.results;     exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.profiles;    exception when duplicate_object then null; end;
+  begin alter publication supabase_realtime add table public.submissions; exception when duplicate_object then null; end;
 end $$;
 
 -- ---------- Stockage des captures ----------
--- Bucket public en lecture (pour voir les preuves), écriture réservée au serveur.
-insert into storage.buckets (id, name, public)
-values ('proofs', 'proofs', true)
-on conflict (id) do nothing;
+-- Bucket public en lecture (pour voir les preuves) ; chacun dépose ses captures dans son dossier <son id>/.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('proofs', 'proofs', true, 5242880, array['image/jpeg','image/png','image/webp'])
+on conflict (id) do update set file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "preuve : envoyer la sienne" on storage.objects;
+create policy "preuve : envoyer la sienne" on storage.objects for insert to authenticated
+  with check (bucket_id = 'proofs' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------- Photos de profil ----------
 -- Bucket public en lecture ; chacun n'écrit que dans son propre dossier <son id>/.

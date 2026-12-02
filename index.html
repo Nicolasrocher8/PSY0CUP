@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Psy0 Cup</title>
-  <meta name="description" content="Mini-compétition Psy0 entre candidats Cadets Air France : meilleur score Pilotest par exo, validé par l'IA.">
+  <meta name="description" content="Mini-compétition Psy0 entre candidats Cadets Air France : meilleur score Pilotest par exo, validé par l'organisateur.">
   <meta name="theme-color" content="#04050d">
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,6 +24,7 @@
       </a>
       <nav class="nav" aria-label="Navigation">
         <a href="#compete" data-nav="compete">Compète</a>
+        <a href="#orga" data-nav="orga" id="navOrga" hidden>Orga</a>
         <a href="#compte" data-nav="compte" id="navAccount">Connexion</a>
         <span class="pill soon" id="statusPill"><span class="dot"></span><span id="statusTxt">bientôt</span></span>
       </nav>
@@ -37,7 +38,7 @@
         <div>
           <div class="eyebrow">Sélections Cadets Air France · entraînement Pilotest</div>
           <h1 id="heroTitle">Le weekend <span class="neon">Psy0</span></h1>
-          <p class="lede">Fais chaque exo Psy0 sur Pilotest, envoie ta capture d'écran, l'arbitre IA vérifie ton score. Seul ton meilleur résultat compte. Celui qui a le plus de points à la clôture gagne.</p>
+          <p class="lede">Fais chaque exo Psy0 sur Pilotest, envoie ta capture d'écran, l'organisateur vérifie ton score. Seul ton meilleur résultat compte. Celui qui a le plus de points à la clôture gagne.</p>
           <div class="window" id="windowInfo"></div>
         </div>
         <div class="clock">
@@ -68,7 +69,7 @@
         <div class="sect-head">
           <div>
             <h2 id="exoTitle">Les exos</h2>
-            <p class="hint">Une capture par envoi, sur l'écran de résultat de Pilotest, avec le score bien lisible. Une même capture ne peut pas servir à deux joueurs.</p>
+            <p class="hint">Une capture par envoi, sur l'écran de résultat de Pilotest, avec le score bien lisible. Le score apparaît au classement dès que l'organisateur l'a validé.</p>
           </div>
         </div>
         <div class="exos" id="exoGrid"></div>
@@ -170,12 +171,26 @@
             <h3 id="histTitle">Historique de mes envois</h3>
             <div class="list" id="accHistory"></div>
           </section>
+          <div id="claimSlot"></div>
         </div>
       </div>
     </main>
+
+    <!-- ================= ORGA (organisateur) ================= -->
+    <main class="view" id="view-orga" hidden>
+      <div class="sect-head">
+        <div>
+          <div class="eyebrow">Tour de contrôle</div>
+          <h2>Scores à valider</h2>
+          <p class="hint">Compare le pourcentage de la capture avec le score déclaré. Clique l'image pour l'ouvrir en grand. Un score validé entre au classement s'il bat le record du joueur.</p>
+        </div>
+        <span class="pill soon" id="orgaCount">…</span>
+      </div>
+      <div id="orgaList"></div>
+    </main>
   </div>
 
-  <footer>Les captures sont lues par Claude (Anthropic) puis stockées pour que tout le groupe puisse vérifier. Bonne chance pour les sélections ✈</footer>
+  <footer>Chaque score est vérifié par l'organisateur, et les captures restent visibles par tout le groupe. Bonne chance pour les sélections ✈</footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="config.js"></script>

@@ -10,5 +10,3 @@ additional_redirect_urls = ["https://nicolasrocher8.github.io/PSY0CUP/"]
 # Pas d'e-mail de confirmation : on peut jouer dès l'inscription.
 enable_confirmations = false
 
-[functions.validate]
-verify_jwt = true

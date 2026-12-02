@@ -264,3 +264,19 @@ tr.r1 .av{border-color:var(--amber);box-shadow:0 0 16px rgba(255,194,75,.6)}
 .wm b{font-family:var(--f-display);font-weight:800;font-size:16px;letter-spacing:.06em;color:var(--ink)}
 .wm b em{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--magenta));-webkit-background-clip:text;background-clip:text;color:transparent}
 .wm small{font-family:var(--f-mono);font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;color:var(--ink-faint);margin-top:3px}
+
+/* ---------- validation par l'organisateur ---------- */
+.badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;margin-left:6px;border-radius:999px;background:var(--magenta);color:#06071a;font:700 11px var(--f-mono);box-shadow:0 0 12px rgba(255,61,220,.6)}
+.tag.wait{color:var(--amber);border:1px solid rgba(255,194,75,.4)}
+.btn.ok{border-color:rgba(125,255,155,.55);background:rgba(125,255,155,.14)}
+.btn.ok:hover{box-shadow:0 0 22px rgba(125,255,155,.4)}
+.btn.no{border-color:rgba(255,90,122,.55);background:rgba(255,90,122,.14)}
+.btn.no:hover{box-shadow:0 0 22px rgba(255,90,122,.4)}
+select{background:rgba(0,0,0,.35);color:var(--ink);border:1px solid var(--glass-line);border-radius:var(--r-sm);padding:10px 12px;font:500 14px var(--f-body);width:100%}
+.reviews{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:16px}
+.review{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;padding:16px;border-radius:var(--r-md)}
+.review-img{display:flex;align-items:center;justify-content:center;background:#000;border-radius:var(--r-sm);border:1px solid var(--glass-line);overflow:hidden;min-height:160px}
+.review-img img{max-height:320px;object-fit:contain}
+.review-body{display:flex;flex-direction:column;gap:12px;min-width:0}
+.review .msg{margin:0;font-size:13px}
+@media (max-width:560px){.review{grid-template-columns:1fr}}

@@ -1,4 +1,4 @@
-/* Psy0 Cup — logique du site (Supabase : comptes, base, temps réel, stockage ; fonction "validate" : arbitre IA). */
+/* Psy0 Cup — logique du site (Supabase : comptes, base, temps réel, stockage ; scores validés par l'organisateur). */
 (() => {
   "use strict";
 
@@ -9,6 +9,7 @@
     sb: null, session: null,
     comp: { open: Date.parse("2026-12-02T18:00:00+01:00"), close: Date.parse("2026-12-13T12:00:00+01:00") },
     exos: [], profiles: new Map(), results: [], loaded: false, recovering: false,
+    isAdmin: false, adminExists: true, mySubs: [], allSubs: [],
   };
 
   /* ---------------- helpers ---------------- */
@@ -113,6 +114,22 @@
     S.exos = e.data || [];
     S.profiles = new Map((p.data || []).map((x) => [x.id, x]));
     S.results = r.data || [];
+
+    const ae = await S.sb.rpc("admin_exists");
+    S.adminExists = ae.error ? true : !!ae.data;
+    if (S.session) {
+      const [ia, ms] = await Promise.all([
+        S.sb.rpc("is_admin"),
+        S.sb.from("submissions").select("*").eq("user_id", uid()).order("created_at", { ascending: false }).limit(100),
+      ]);
+      S.isAdmin = !ia.error && !!ia.data;
+      S.mySubs = ms.data || [];
+      if (S.isAdmin) {
+        const all = await S.sb.from("submissions").select("*").order("created_at", { ascending: false }).limit(1000);
+        S.allSubs = all.data || [];
+      } else S.allSubs = [];
+    } else { S.isAdmin = false; S.mySubs = []; S.allSubs = []; }
+
     S.loaded = true;
     renderAll();
   }
@@ -137,12 +154,22 @@
   }
 
   /* ---------------- render: compète ---------------- */
-  function renderAll() { renderNav(); renderWindow(); renderCta(); renderBoard(); renderExos(); if (currentView === "account") renderAccount(); }
+  function renderAll() {
+    renderNav(); renderWindow(); renderCta(); renderBoard(); renderExos();
+    if (currentView === "account") renderAccount();
+    if (currentView === "orga") renderOrga();
+  }
+
+  const pendingCount = () => S.allSubs.filter((s) => s.status === "pending").length;
 
   function renderNav() {
     $("navAccount").textContent = S.session ? "Mon compte" : "Connexion";
+    const orga = $("navOrga");
+    orga.hidden = !S.isAdmin;
+    const n = pendingCount();
+    orga.replaceChildren("Orga", n ? h("span", { class: "badge", text: String(n) }) : "");
     for (const a of document.querySelectorAll("[data-nav]")) {
-      a.classList.toggle("on", (a.dataset.nav === "compete" && currentView === "compete") || (a.dataset.nav === "compte" && (currentView === "account" || currentView === "auth")));
+      a.classList.toggle("on", (a.dataset.nav === "compete" && currentView === "compete") || (a.dataset.nav === "compte" && (currentView === "account" || currentView === "auth")) || (a.dataset.nav === "orga" && currentView === "orga"));
     }
   }
 
@@ -201,8 +228,10 @@
   function renderExos() {
     const { best } = compute(); const ph = phase(); const me = uid();
     const mine = Object.fromEntries(S.results.filter((r) => r.user_id === me).map((r) => [r.exercise_id, r]));
+    const pend = {};
+    for (const s of S.mySubs) if (s.status === "pending" && !pend[s.exercise_id]) pend[s.exercise_id] = s;
     $("exoGrid").replaceChildren(...S.exos.map((x) => {
-      const b = best[x.id]; const leader = b ? S.profiles.get(b.uid) : null; const my = mine[x.id];
+      const b = best[x.id]; const leader = b ? S.profiles.get(b.uid) : null; const my = mine[x.id]; const pd = pend[x.id];
       let label = "Envoyer mon score", can = true, href = null;
       if (!S.session) { label = "Connecte-toi pour participer"; can = false; href = "#connexion"; }
       else if (ph === "soon") { label = "Ouvre " + fmtShort(S.comp.open); can = false; }
@@ -219,6 +248,7 @@
         h("dl", { class: "kv" },
           h("dt", { text: "Record" }), h("dd", null, b ? [h("span", { class: "num", text: fmt(b.score) + "%" }), " · ", leader?.pseudo || "?"] : h("span", { class: "dash", text: "aucun" })),
           h("dt", { text: "Toi" }), h("dd", null, my ? h("span", { class: "num", text: fmt(my.score) + "%" }) : h("span", { class: "dash", text: "—" })),
+          pd ? [h("dt", { text: "En attente" }), h("dd", null, h("span", { class: "num amber", text: fmt(pd.score) + "%" }), " à valider")] : null,
           x.class7 != null ? [h("dt", { text: "Objectif" }), h("dd", null, h("span", { class: "num amber", text: "≈ " + fmt(x.class7) + "%" }), " classe 7")] : null),
         x.tip ? h("details", { class: "tip" }, h("summary", null, "Conseil"), h("p", { text: x.tip })) : null,
         h("div", { class: "exo-actions" },
@@ -243,13 +273,18 @@
   function proofUrl(path) { return S.sb.storage.from("proofs").getPublicUrl(path).data.publicUrl; }
 
   function openProof(pseudo, exo, r) {
-    modal(() => [
+    modal((close) => [
       h("div", null, h("div", { class: "eyebrow", text: "Preuve validée" }), h("h3", { text: pseudo + " · " + exo.name })),
       h("dl", { class: "kv" },
         h("dt", { text: "Score" }), h("dd", null, h("span", { class: "num", text: fmt(r.score) + " " + exo.unit })),
         h("dt", { text: "Validé le" }), h("dd", { text: new Date(r.updated_at).toLocaleString("fr-FR") }),
-        r.verdict ? [h("dt", { text: "Arbitre" }), h("dd", { style: "white-space:normal;text-align:right", text: r.verdict })] : null),
+        r.verdict ? [h("dt", { text: "Note" }), h("dd", { style: "white-space:normal;text-align:right", text: r.verdict })] : null),
       h("div", { class: "preview" }, h("img", { src: proofUrl(r.proof_path), alt: "Capture du résultat de " + pseudo, loading: "lazy" })),
+      S.isAdmin ? h("div", { class: "row" }, h("button", { class: "btn ghost small", type: "button", onclick: async () => {
+        const { error } = await S.sb.rpc("remove_result", { p_user: r.user_id, p_exercise: r.exercise_id });
+        if (error) return toast("Suppression impossible.", true);
+        toast("Score retiré du classement."); close(); loadData();
+      } }, "Retirer ce score du classement")) : null,
     ]);
   }
 
@@ -259,13 +294,17 @@
     try { await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(url), 4000); }
     return img;
   }
-  function jpegBase64(img, max, q) {
-    const s = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+  function jpegBlob(img, max, q) {
+    const sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
     const c = document.createElement("canvas");
-    c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+    c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
     const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
     ctx.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", q).split(",")[1];
+    return new Promise((res) => c.toBlob(res, "image/jpeg", q));
+  }
+  async function sha256Hex(file) {
+    const d = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
 
   function openSubmit(exo) {
@@ -276,7 +315,7 @@
     const drop = h("div", { class: "drop", tabindex: "0", role: "button" }, h("strong", { text: "Dépose ta capture ici" }), h("br"), "ou clique pour choisir, ou colle-la (Ctrl/Cmd + V)");
     const status = h("div", { class: "scan", hidden: true });
     const verdict = h("div", { hidden: true });
-    const send = h("button", { class: "btn hot", type: "button" }, "Envoyer à l'arbitre IA");
+    const send = h("button", { class: "btn hot", type: "button" }, "Envoyer pour validation");
 
     const setFile = (f) => {
       if (!f || !/^image\//.test(f.type)) { toast("Il faut une image (capture d'écran).", true); return; }
@@ -305,26 +344,26 @@
       send.disabled = true; verdict.hidden = true;
       status.hidden = false; status.classList.add("run"); status.textContent = "Préparation de la capture…";
       try {
+        if (score < 0 || score > 100) { showVerdict("ko", "Score impossible", "Le pourcentage Pilotest est compris entre 0 et 100."); return; }
+        const hash = await sha256Hex(file);
         const img = await loadImage(file);
-        let b64 = jpegBase64(img, 1600, 0.85);
-        if (b64.length > 4_000_000) b64 = jpegBase64(img, 1200, 0.7);
-        status.textContent = "L'arbitre IA analyse ta capture… (10 à 40 s)";
-        const { data, error } = await S.sb.functions.invoke("validate", {
-          body: { exercise_id: exo.id, score, image_base64: b64, media_type: "image/jpeg" },
-        });
-        if (error) {
-          let msg = "L'arbitre est injoignable. Réessaie dans un instant.";
-          try { const j = await error.context?.json?.(); if (j?.error) msg = j.error; } catch { /* réponse non JSON */ }
-          showVerdict("ko", "Envoi impossible", msg);
-        } else if (!data?.accepted) {
-          showVerdict("ko", "Refusé par l'arbitre IA", data?.reason || "Capture non conforme.");
-        } else if (!data.new_record) {
-          showVerdict("ok", "Validé, mais pas un record", "Ton record reste " + fmt(data.previous) + ". " + (data.reason || ""));
-        } else {
-          showVerdict("ok", "Validé ✓ nouveau record", data.reason || "Score confirmé.");
-          toast(exo.name + " : " + fmt(score) + " validé !");
-          reload();
+        let blob = await jpegBlob(img, 1600, 0.85);
+        if (blob.size > 4_500_000) blob = await jpegBlob(img, 1200, 0.7);
+        status.textContent = "Envoi de la capture…";
+        const path = uid() + "/" + exo.id + "-" + Date.now() + ".jpg";
+        const up = await S.sb.storage.from("proofs").upload(path, blob, { contentType: "image/jpeg", upsert: false });
+        if (up.error) throw up.error;
+        // Un seul envoi en attente par exo : le nouveau remplace l'ancien.
+        await S.sb.from("submissions").delete().eq("user_id", uid()).eq("exercise_id", exo.id).eq("status", "pending");
+        const ins = await S.sb.from("submissions").insert({ exercise_id: exo.id, score, proof_path: path, image_hash: hash });
+        if (ins.error) {
+          const closed = /row-level security/i.test(ins.error.message || "");
+          showVerdict("ko", "Envoi impossible", closed ? "La compétition n'est pas ouverte en ce moment." : "Réessaie dans un instant.");
+          return;
         }
+        showVerdict("ok", "Envoyé ✓ en attente de validation", "L'organisateur va vérifier ta capture. Ton score apparaîtra au classement dès qu'il l'aura validé.");
+        toast(exo.name + " : " + fmt(score) + "% envoyé pour validation.");
+        reload();
       } catch (err) {
         console.error(err);
         showVerdict("ko", "Envoi impossible", "Erreur inattendue, réessaie.");
@@ -374,14 +413,84 @@
         : (phase() === "live" ? h("button", { class: "btn small", type: "button", onclick: () => openSubmit(x) }, "Envoyer") : null))));
 
     const hist = $("accHistory");
-    const { data, error } = await S.sb.from("attempts").select("*").eq("user_id", uid()).order("created_at", { ascending: false }).limit(50);
-    if (error) { hist.replaceChildren(h("p", { class: "hint", text: "Historique indisponible." })); return; }
-    if (!data.length) { hist.replaceChildren(h("p", { class: "hint", text: "Aucun envoi pour l'instant. Tes tentatives, validées ou refusées, s'afficheront ici." })); return; }
-    const names = Object.fromEntries(S.exos.map((x) => [x.id, x.name]));
-    hist.replaceChildren(...data.map((a) => h("div", { class: "item" },
-      h("span", { class: "tag " + (a.accepted ? "ok" : "ko"), text: a.accepted ? "validé" : "refusé" }),
-      h("div", { class: "txt" }, h("b", { text: (names[a.exercise_id] || a.exercise_id) + " · " + fmt(a.declared) }),
-        h("span", { text: new Date(a.created_at).toLocaleString("fr-FR") + (a.reason ? " — " + a.reason : "") })))));
+    const data = S.mySubs;
+    if (!data.length) hist.replaceChildren(h("p", { class: "hint", text: "Aucun envoi pour l'instant. Tes envois, en attente, validés ou refusés, s'afficheront ici." }));
+    else {
+      const names = Object.fromEntries(S.exos.map((x) => [x.id, x.name]));
+      const lbl = { pending: "en attente", approved: "validé", rejected: "refusé" };
+      const cls = { pending: "wait", approved: "ok", rejected: "ko" };
+      hist.replaceChildren(...data.map((a) => h("div", { class: "item" },
+        h("span", { class: "tag " + cls[a.status], text: lbl[a.status] }),
+        h("div", { class: "txt" }, h("b", { text: (names[a.exercise_id] || a.exercise_id) + " · " + fmt(a.score) + "%" }),
+          h("span", { text: new Date(a.created_at).toLocaleString("fr-FR") + (a.reason ? " — " + a.reason : "") })))));
+    }
+
+    // Devenir organisateur : proposé seulement tant que personne ne l'est.
+    const claim = $("claimSlot");
+    if (!S.adminExists) {
+      claim.replaceChildren(h("section", { class: "panel glass" },
+        h("h3", { text: "Organiser la compète" }),
+        h("p", { class: "hint", style: "margin:0", text: "Personne n'est encore organisateur. Le premier compte qui clique ici valide les scores de tout le monde. Fais-le avant de partager le lien." }),
+        h("button", { class: "btn hot", type: "button", onclick: async (e) => {
+          e.target.disabled = true;
+          const { data: ok, error } = await S.sb.rpc("claim_admin");
+          if (error || !ok) { toast("Quelqu'un est déjà organisateur.", true); e.target.disabled = false; return; }
+          toast("Tu es organisateur : l'onglet Orga est apparu en haut."); loadData();
+        } }, "Devenir organisateur")));
+    } else claim.replaceChildren(S.isAdmin ? h("section", { class: "panel glass" },
+      h("h3", { text: "Tu es l'organisateur" }),
+      h("p", { class: "hint", style: "margin:0" }, "Les scores à valider t'attendent dans l'onglet ", h("a", { href: "#orga" }, "Orga"), ".")) : "");
+  }
+
+  /* ---------------- orga ---------------- */
+  const REJECT_REASONS = ["Capture illisible", "Score différent de la capture", "Mauvais exercice", "Capture déjà utilisée", "Ce n'est pas un écran de résultat Pilotest"];
+
+  function renderOrga() {
+    const wrap = $("orgaList");
+    if (!S.isAdmin) { wrap.replaceChildren(h("p", { class: "hint", text: "Réservé à l'organisateur." })); return; }
+    const exo = Object.fromEntries(S.exos.map((x) => [x.id, x]));
+    const pending = S.allSubs.filter((s) => s.status === "pending").sort((a, b) => a.created_at.localeCompare(b.created_at));
+    const done = S.allSubs.filter((s) => s.status !== "pending").slice(0, 30);
+    $("orgaCount").textContent = pending.length ? pending.length + " à valider" : "Rien à valider";
+
+    const card = (s) => {
+      const p = S.profiles.get(s.user_id); const x = exo[s.exercise_id] || { name: s.exercise_id, unit: "%" };
+      const rec = S.results.find((r) => r.user_id === s.user_id && r.exercise_id === s.exercise_id);
+      const dupes = S.allSubs.filter((o) => o.image_hash === s.image_hash && o.user_id !== s.user_id);
+      const reason = h("select", { id: "reason-" + s.id, "aria-label": "Raison du refus" },
+        h("option", { value: "", text: "Raison du refus…" }), REJECT_REASONS.map((r) => h("option", { value: r, text: r })));
+      const act = async (approve, btn) => {
+        btn.disabled = true;
+        const { data, error } = await S.sb.rpc("review_submission", { p_id: s.id, p_approve: approve, p_reason: approve ? null : (reason.value || null) });
+        if (error) { toast(error.message || "Action impossible.", true); btn.disabled = false; return; }
+        toast(data === "record" ? "Validé : nouveau record pour " + (p?.pseudo || "ce joueur") + "." : data === "approved" ? "Validé, mais il ne bat pas son record." : "Envoi refusé.");
+        loadData();
+      };
+      return h("article", { class: "review glass" },
+        h("a", { class: "review-img", href: proofUrl(s.proof_path), target: "_blank", rel: "noopener", title: "Ouvrir en grand" },
+          h("img", { src: proofUrl(s.proof_path), alt: "Capture envoyée par " + (p?.pseudo || "un joueur"), loading: "lazy" })),
+        h("div", { class: "review-body" },
+          h("div", { class: "pname-in" }, avatarEl(p, 36), h("div", { class: "pname-txt" }, h("b", { text: p?.pseudo || "?" }), h("small", { text: new Date(s.created_at).toLocaleString("fr-FR") }))),
+          h("dl", { class: "kv" },
+            h("dt", { text: "Exo" }), h("dd", { style: "white-space:normal", text: x.name }),
+            h("dt", { text: "Score déclaré" }), h("dd", null, h("span", { class: "num", text: fmt(s.score) + "%" })),
+            h("dt", { text: "Son record" }), h("dd", null, rec ? h("span", { class: "num", text: fmt(rec.score) + "%" }) : h("span", { class: "dash", text: "aucun" }))),
+          dupes.length ? h("p", { class: "msg ko", text: "⚠ Cette même image a déjà été envoyée par " + [...new Set(dupes.map((d) => S.profiles.get(d.user_id)?.pseudo || "un autre joueur"))].join(", ") + "." }) : null,
+          h("p", { class: "hint", style: "margin:0", text: "Vérifie que le pourcentage affiché sur la capture est bien " + fmt(s.score) + "% et que c'est le bon exo." }),
+          reason,
+          h("div", { class: "row", style: "justify-content:flex-start" },
+            h("button", { class: "btn ok", type: "button", onclick: (e) => act(true, e.currentTarget) }, "✓ Valider"),
+            h("button", { class: "btn no", type: "button", onclick: (e) => act(false, e.currentTarget) }, "✕ Refuser"))));
+    };
+
+    wrap.replaceChildren(
+      pending.length ? h("div", { class: "reviews" }, pending.map(card))
+        : h("div", { class: "empty glass", style: "border-radius:var(--r-lg)" }, h("b", { text: "Tout est à jour" }), "Les nouveaux envois apparaîtront ici en direct."),
+      done.length ? h("section", { class: "panel glass", style: "margin-top:24px" }, h("h3", { text: "Dernières décisions" }),
+        h("div", { class: "list" }, done.map((s) => h("div", { class: "item" },
+          h("span", { class: "tag " + (s.status === "approved" ? "ok" : "ko"), text: s.status === "approved" ? "validé" : "refusé" }),
+          h("div", { class: "txt" }, h("b", { text: (S.profiles.get(s.user_id)?.pseudo || "?") + " · " + (exo[s.exercise_id]?.name || s.exercise_id) + " · " + fmt(s.score) + "%" }),
+            h("span", { text: new Date(s.reviewed_at || s.created_at).toLocaleString("fr-FR") + (s.reason ? " — " + s.reason : "") })))))) : null);
   }
 
   /* ---------------- auth ---------------- */
@@ -502,6 +611,7 @@
     $("view-compete").hidden = view !== "compete";
     $("view-auth").hidden = view !== "auth";
     $("view-account").hidden = view !== "account";
+    $("view-orga").hidden = view !== "orga";
     renderNav();
   }
   function showAuth(mode) {
@@ -524,6 +634,9 @@
       case "connexion": return S.session ? (location.hash = "#compte") : showAuth("login");
       case "inscription": return S.session ? (location.hash = "#compte") : showAuth("signup");
       case "mot-de-passe-oublie": return showAuth("forgot");
+      case "orga":
+        if (!S.session) return showAuth("login");
+        show("orga"); return renderOrga();
       case "compte":
         if (!S.session) return showAuth("login");
         show("account"); return renderAccount();
@@ -562,6 +675,7 @@
     S.sb.channel("psy0-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "results" }, reload)
       .on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, reload)
+      .on("postgres_changes", { event: "*", schema: "public", table: "submissions" }, reload)
       .subscribe();
     document.addEventListener("visibilitychange", () => { if (!document.hidden) reload(); });
   }
